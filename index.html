@@ -146,9 +146,13 @@ g=empty();
 const rnd=()=>Math.random()*nCol|0;
 
 /* ---- 音 ---- */
-let ac;
-const tone=(f,t=.1,at=0,type='triangle',vol=.12)=>{if(!sound||!ac)return;const o=ac.createOscillator(),a=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(vol,s);a.gain.exponentialRampToValueAtTime(.001,s+t);o.connect(a).connect(ac.destination);o.start(s);o.stop(s+t)};
-const wake=()=>{try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume().catch(()=>{})}catch{}};
+let ac,out;
+const LOUD=matchMedia('(pointer:coarse)').matches?2.6:1; // スマホの小さなスピーカー用
+const tone=(f,t=.1,at=0,type='triangle',vol=.12)=>{if(!sound||!ac)return;if(LOUD>1&&f<300)f*=2;const o=ac.createOscillator(),a=ac.createGain(),s=ac.currentTime+at;o.type=type;o.frequency.value=f;a.gain.setValueAtTime(vol,s);a.gain.exponentialRampToValueAtTime(.001,s+t);o.connect(a).connect(out);o.start(s);o.stop(s+t)};
+const wake=()=>{try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=LOUD;const c=ac.createDynamicsCompressor();out.connect(c).connect(ac.destination)}
+  if(ac.state!=='running'){const b=ac.createBufferSource();b.buffer=ac.createBuffer(1,1,22050);b.connect(ac.destination);b.start(0);ac.resume()?.catch?.(()=>{})}}catch{}};
+// iPhoneは「指を離したとき」でないと音が始まらず、画面を切りかえると止まるので、毎回たしかめる
+for(const n of['touchend','click','keydown'])addEventListener(n,()=>{if(sound)wake()},{capture:true,passive:true});
 
 /* ---- 毛糸玉の絵 ---- */
 function yarn(c,R,k,x,y,face){ // 中心x,y 半径R
